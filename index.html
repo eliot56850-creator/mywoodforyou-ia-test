@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test IA — Analyse logo · MyWoodForYou</title>
+    <style>
+        :root { --paper:#F5EFE6;--ink:#2A1F17;--wood:#A0683E;--navy:#14253D;--cream:#E8D9B5;--soft:#EFE7DA; }
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:-apple-system,'Inter',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;padding:2rem 1rem;}
+        .container{max-width:660px;margin:0 auto;}
+        h1{font-family:Georgia,serif;font-size:1.9rem;font-weight:500;margin-bottom:.3rem;}
+        h1 em{color:var(--wood);font-style:italic;}
+        .subtitle{color:#6B5A4E;margin-bottom:2rem;font-size:.93rem;}
+
+        .debug-btn{background:transparent;border:1px solid rgba(20,37,61,.25);border-radius:8px;padding:.5rem 1rem;font-size:.82rem;cursor:pointer;color:var(--ink);margin-bottom:1.5rem;}
+        .debug-btn:hover{background:var(--soft);}
+        #debug-result{font-size:.82rem;background:var(--soft);border-radius:8px;padding:.75rem 1rem;margin-bottom:1.5rem;display:none;word-break:break-all;}
+
+        .drop-zone{border:2px dashed rgba(160,104,62,.4);border-radius:1.25rem;padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--soft);position:relative;}
+        .drop-zone:hover,.drop-zone.dragover{border-color:var(--wood);background:rgba(160,104,62,.08);}
+        .drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+        .drop-icon{font-size:2.2rem;margin-bottom:.6rem;}
+        .drop-zone p{color:#7A6A5E;font-size:.93rem;line-height:1.5;}
+        .drop-zone strong{color:var(--ink);}
+
+        #preview-wrap{display:none;margin-top:1rem;text-align:center;}
+        #preview-img{max-height:180px;max-width:100%;border-radius:.75rem;box-shadow:0 4px 20px rgba(0,0,0,.12);}
+        #img-info{font-size:.78rem;color:#7A6A5E;margin-top:.4rem;}
+
+        .btn{display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.95rem 2rem;margin-top:1.25rem;background:var(--navy);color:var(--paper);border:none;border-radius:99px;font-size:.98rem;font-weight:600;cursor:pointer;transition:all .2s;}
+        .btn:hover:not(:disabled){background:#1e3a62;transform:translateY(-1px);}
+        .btn:disabled{opacity:.5;cursor:not-allowed;}
+        .spinner{width:17px;height:17px;border:2px solid rgba(245,239,230,.3);border-top-color:var(--paper);border-radius:50%;animation:spin .8s linear infinite;display:none;}
+        @keyframes spin{to{transform:rotate(360deg);}}
+
+        #result{display:none;margin-top:1.75rem;}
+        .result-card{background:var(--navy);color:var(--paper);border-radius:1.25rem;padding:1.75rem;animation:fadeUp .4s ease;}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .accroche{font-family:Georgia,serif;font-size:1.15rem;font-style:italic;color:var(--cream);margin-bottom:1.25rem;line-height:1.55;border-left:3px solid var(--wood);padding-left:1rem;}
+        .description{color:rgba(245,239,230,.8);margin-bottom:1.5rem;line-height:1.6;font-size:.94rem;}
+        .pills{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.5rem;}
+        .pill{padding:.3rem .8rem;border-radius:99px;font-size:.8rem;font-weight:600;background:rgba(245,239,230,.1);color:var(--cream);border:1px solid rgba(245,239,230,.18);}
+        .pill.hi{background:var(--wood);color:#fff;border-color:var(--wood);}
+        .suggestions{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;}
+        .suggestion{background:rgba(245,239,230,.06);border:1px solid rgba(245,239,230,.12);border-radius:.7rem;padding:.9rem;}
+        .suggestion__label{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:rgba(245,239,230,.45);margin-bottom:.25rem;}
+        .suggestion__value{font-weight:600;color:var(--cream);font-size:.92rem;}
+        .suggestion__raison{font-size:.78rem;color:rgba(245,239,230,.55);margin-top:.25rem;line-height:1.4;}
+        .complexite{margin-top:1.25rem;}
+        .complexite__label{font-size:.75rem;color:rgba(245,239,230,.5);margin-bottom:.35rem;}
+        .dots{display:flex;gap:.35rem;}
+        .dot{width:9px;height:9px;border-radius:50%;background:rgba(245,239,230,.15);}
+        .dot.on{background:var(--wood);}
+        .error-card{background:#2D1515;color:#FFAAAA;border-radius:1rem;padding:1.25rem;margin-top:1.25rem;font-size:.9rem;line-height:1.5;}
+        a.back{display:inline-block;margin-top:1.75rem;color:var(--wood);text-decoration:none;font-size:.88rem;}
+        @media(max-width:480px){.suggestions{grid-template-columns:1fr;}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Analyse IA<br><em>de votre logo</em></h1>
+    <p class="subtitle">Gemini analyse votre logo et conseille l'essence de bois, la technique et la finition idéales.</p>
+
+    <!-- Bouton de test de connexion -->
+    <button class="debug-btn" id="btn-ping">🔌 Tester la connexion à la Function</button>
+    <div id="debug-result"></div>
+
+    <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept="image/*">
+        <div class="drop-icon">🪵</div>
+        <p><strong>Cliquez ou glissez votre logo ici</strong><br>PNG, JPG — redimensionné automatiquement</p>
+    </div>
+    <div id="preview-wrap">
+        <img id="preview-img" src="" alt="Aperçu">
+        <div id="img-info"></div>
+    </div>
+
+    <button class="btn" id="btn-analyse" disabled>
+        <div class="spinner" id="spinner"></div>
+        <span id="btn-label">✨ Analyser avec Gemini</span>
+    </button>
+
+    <div id="result"></div>
+    <a class="back" href="/">← Retour au site</a>
+</div>
+
+<script>
+const ENDPOINT = '/.netlify/functions/gemini';
+const MAX_SIZE = 512; // px max avant envoi
+
+// Ping
+document.getElementById('btn-ping').addEventListener('click', async () => {
+    const el = document.getElementById('debug-result');
+    el.style.display = 'block';
+    el.textContent = 'Test en cours…';
+    try {
+        const r = await fetch(ENDPOINT);
+        const txt = await r.text();
+        el.textContent = `Statut ${r.status} → ${txt}`;
+        el.style.background = r.ok ? '#d4edda' : '#f8d7da';
+    } catch(e) {
+        el.textContent = 'Erreur réseau : ' + e.message;
+        el.style.background = '#f8d7da';
+    }
+});
+
+// Drag & drop
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if(f && f.type.startsWith('image/')) loadFile(f); });
+fileInput.addEventListener('change', () => { if(fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+let currentB64 = null, currentMime = 'image/jpeg';
+
+function loadFile(file) {
+    currentMime = file.type || 'image/jpeg';
+    const reader = new FileReader();
+    reader.onload = e => {
+        // Redimensionner via canvas pour rester sous la limite Netlify
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ratio = Math.min(MAX_SIZE / img.width, MAX_SIZE / img.height, 1);
+            canvas.width = Math.round(img.width * ratio);
+            canvas.height = Math.round(img.height * ratio);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            currentB64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+            currentMime = 'image/jpeg';
+
+            document.getElementById('preview-img').src = canvas.toDataURL('image/jpeg', 0.88);
+            document.getElementById('preview-wrap').style.display = 'block';
+            document.getElementById('img-info').textContent = `${canvas.width}×${canvas.height}px — ${Math.round(currentB64.length * 0.75 / 1024)} Ko envoyés`;
+            document.getElementById('btn-analyse').disabled = false;
+            document.getElementById('result').style.display = 'none';
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+document.getElementById('btn-analyse').addEventListener('click', async () => {
+    if (!currentB64) return;
+    const btn = document.getElementById('btn-analyse');
+    const spinner = document.getElementById('spinner');
+    const label = document.getElementById('btn-label');
+    const resultDiv = document.getElementById('result');
+
+    btn.disabled = true; spinner.style.display = 'block';
+    label.textContent = 'Analyse en cours…';
+    resultDiv.style.display = 'none'; resultDiv.innerHTML = '';
+
+    try {
+        const res = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageBase64: currentB64, mimeType: currentMime })
+        });
+
+        const text = await res.text();
+        if (!text || text.trim() === '') throw new Error('Réponse vide du serveur (Function crashée ?)');
+
+        let data;
+        try { data = JSON.parse(text); }
+        catch(e) { throw new Error('Réponse non-JSON : ' + text.substring(0, 200)); }
+
+        if (!res.ok || !data.ok) throw new Error(data.error + (data.detail ? ' — ' + data.detail : ''));
+
+        resultDiv.innerHTML = data.raw ? `<div class="result-card"><p style="white-space:pre-wrap;font-size:.9rem">${data.raw}</p></div>` : renderAnalyse(data.analyse);
+        resultDiv.style.display = 'block';
+
+    } catch(err) {
+        resultDiv.innerHTML = `<div class="error-card"><strong>Erreur :</strong> ${err.message}</div>`;
+        resultDiv.style.display = 'block';
+    } finally {
+        btn.disabled = false; spinner.style.display = 'none';
+        label.textContent = '✨ Analyser à nouveau';
+    }
+});
+
+const BL = { contreplaque:'Contreplaqué', mdf:'MDF', hetre:'Hêtre', chene:'Chêne' };
+const TL = { relief:'Relief gravé', grave:'Gravure à plat' };
+const FL = { brut:'Brut', huile:'Huilé', verni:'Verni' };
+function swatch(h) {
+    if (!h || h === 'bois') return '🪵 Bois naturel';
+    if (h === 'transparent') return '⬜ Transparent';
+    return `<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${h};border:1px solid rgba(0,0,0,.2);vertical-align:middle;margin-right:4px"></span>${h}`;
+}
+function renderAnalyse(a) {
+    const dots = Array.from({length:5},(_,i) => `<div class="dot ${i<(a.score_complexite||3)?'on':''}"></div>`).join('');
+    return `<div class="result-card">
+        <p class="accroche">"${a.accroche||''}"</p>
+        <p class="description">${a.description||''}</p>
+        <div class="pills">
+            <span class="pill hi">${a.style||''}</span>
+            <span class="pill">${BL[a.suggestion_bois]||a.suggestion_bois||''}</span>
+            <span class="pill">${TL[a.suggestion_technique]||a.suggestion_technique||''}</span>
+            <span class="pill">${FL[a.suggestion_finition]||a.suggestion_finition||''}</span>
+        </div>
+        <div class="suggestions">
+            <div class="suggestion"><div class="suggestion__label">Essence</div><div class="suggestion__value">${BL[a.suggestion_bois]||a.suggestion_bois||'—'}</div><div class="suggestion__raison">${a.raison_bois||''}</div></div>
+            <div class="suggestion"><div class="suggestion__label">Technique</div><div class="suggestion__value">${TL[a.suggestion_technique]||a.suggestion_technique||'—'}</div><div class="suggestion__raison">${a.raison_technique||''}</div></div>
+            <div class="suggestion"><div class="suggestion__label">Couleur fond</div><div class="suggestion__value">${swatch(a.suggestion_couleur_fond)}</div></div>
+            <div class="suggestion"><div class="suggestion__label">Couleur logo</div><div class="suggestion__value">${swatch(a.suggestion_couleur_logo)}</div></div>
+        </div>
+        <div class="complexite"><div class="complexite__label">Complexité du logo</div><div class="dots">${dots}</div></div>
+    </div>`;
+}
+</script>
+</body>
+</html>
